@@ -19,6 +19,7 @@ extern void forkret(void);
 static void freeproc(struct proc *p);
 
 extern char trampoline[]; // trampoline.S
+extern uint ticks;
 
 // helps ensure that wakeups of wait()ing
 // parents are not lost. helps obey the
@@ -454,6 +455,93 @@ kwait(uint64 addr)
 //  - swtch to start running that process.
 //  - eventually that process transfers control
 //    via swtch back to the scheduler.
+
+#ifdef SCHED_MLFQ
+static void
+mlfq_boost(struct proc *cur)
+{
+  struct proc *ord[NPROC];
+  struct proc *q;
+  int n = 0;
+
+  for (q = proc; q < &proc[NPROC]; q++) {
+    if (q == cur)
+      continue;
+    acquire(&q->lock);
+    if (q->state == RUNNABLE) {
+      int i = n++;
+      while (i > 0 && (ord[i-1]->level > q->level ||
+             (ord[i-1]->level == q->level && ord[i-1]->qseq > q->qseq))) {
+        ord[i] = ord[i-1];
+        i--;
+      }
+      ord[i] = q;
+    }
+    release(&q->lock);
+  }
+
+  for (int i = 0; i < n; i++) {
+    acquire(&ord[i]->lock);
+    ord[i]->level = 0;
+    ord[i]->used = 0;
+    ord[i]->qseq = ++qseq_tail;
+    release(&ord[i]->lock);
+  }
+
+  acquire(&cur->lock);
+  cur->level = 0;
+  cur->used = 0;
+  cur->qseq = ++qseq_tail;
+  release(&cur->lock);
+}
+
+int
+mlfq_tick(void)
+{
+  struct proc *p = myproc();
+  struct proc *q;
+
+  acquire(&p->lock);
+  if (p->state != RUNNING) {
+    release(&p->lock);
+    return 0;
+  }
+  p->used++;
+
+  if (ticks % BOOST_INTERVAL == 0) {
+    release(&p->lock);
+    mlfq_boost(p);
+    return 1;
+  }
+
+  if (p->used >= quantum[p->level]) {
+    if (p->level < NQUEUE - 1)
+      p->level++;
+    p->used = 0;
+    p->qseq = ++qseq_tail;
+    release(&p->lock);
+    return 1;
+  }
+  int plevel = p->level;
+  release(&p->lock);
+
+  for (q = proc; q < &proc[NPROC]; q++) {
+    if (q == p)
+      continue;
+    acquire(&q->lock);
+    int higher = (q->state == RUNNABLE && q->level < plevel);
+    release(&q->lock);
+    if (higher) {
+      acquire(&p->lock);
+      mlfq_enqueue_head(p);
+      release(&p->lock);
+      return 1;
+    }
+  }
+  return 0;
+}
+#endif
+
 void
 scheduler(void)
 {
@@ -556,9 +644,6 @@ yield(void)
   struct proc *p = myproc();
   acquire(&p->lock);
   p->state = RUNNABLE;
-#ifdef SCHED_MLFQ
-  p->qseq = ++qseq_tail;
-#endif
   sched();
   release(&p->lock);
 }

@@ -81,9 +81,13 @@ usertrap(void)
   if (killed(p))
     kexit(-1);
 
-  // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2)
+#ifdef SCHED_MLFQ
+  if(which_dev == 2 && mlfq_tick())
     yield();
+#else
+  if(which_dev == 2)
+    yield();
+#endif
 
   prepare_return();
 
@@ -152,10 +156,13 @@ kerneltrap()
            r_stval());
     panic("kerneltrap");
   }
-
-  // give up the CPU if this is a timer interrupt.
-  if (which_dev == 2 && myproc() != 0)
+#ifdef SCHED_MLFQ
+  if(which_dev == 2 && myproc() != 0 && mlfq_tick())
     yield();
+#else
+  if(which_dev == 2 && myproc() != 0)
+    yield();
+#endif
 
   // the yield() may have caused some traps to occur,
   // so restore trap registers for use by kernelvec.S's sepc instruction.

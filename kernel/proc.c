@@ -556,6 +556,9 @@ yield(void)
   struct proc *p = myproc();
   acquire(&p->lock);
   p->state = RUNNABLE;
+#ifdef SCHED_MLFQ
+  p->qseq = ++qseq_tail;
+#endif
   sched();
   release(&p->lock);
 }
@@ -641,6 +644,9 @@ wakeup(void *chan)
       // go to sleep, also set it back to RUNNING.
       if (p->state == SLEEPING) {
         p->state = RUNNABLE;
+#ifdef SCHED_MLFQ
+        p->qseq = ++qseq_tail;
+#endif
       }
     }
     release(&p->lock);
@@ -665,6 +671,9 @@ kkill(int pid)
       if (p->state == SLEEPING) {
         // Wake process from sleep().
         p->state = RUNNABLE;
+#ifdef SCHED_MLFQ
+        p->qseq = ++qseq_tail;
+#endif
       }
       release(&p->lock);
       return 0;

@@ -91,6 +91,26 @@ endif
 
 LDFLAGS = -z max-page-size=4096
 
+SCHEDULER ?= RR
+
+ifeq ($(SCHEDULER),RR)
+CFLAGS += -DSCHED_RR
+else ifeq ($(SCHEDULER),MLFQ)
+CFLAGS += -DSCHED_MLFQ
+else
+$(error SCHEDULER invalido: '$(SCHEDULER)'. Use RR o MLFQ)
+endif
+
+TRACE ?= 0
+
+ifeq ($(TRACE),1)
+CFLAGS += -DTRACE=1
+else ifeq ($(TRACE),0)
+CFLAGS += -DTRACE=0
+else
+$(error TRACE invalido: '$(TRACE)'. Use 0 o 1)
+endif
+
 $K/kernel: $(OBJS) $K/kernel.ld
 	$(LD) $(LDFLAGS) -T $K/kernel.ld -o $K/kernel $(OBJS) 
 	$(OBJDUMP) -S $K/kernel > $K/kernel.asm
@@ -145,8 +165,8 @@ UPROGS=\
 	$U/_stressfs\
 	$U/_usertests\
 	$U/_grind\
-	$U/_turnos\
 	$U/_wc\
+	$U/_mlfqtest\
 	$U/_zombie\
 	$U/_logstress\
 	$U/_forphan\

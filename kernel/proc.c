@@ -26,6 +26,11 @@ extern char trampoline[]; // trampoline.S
 // must be acquired before any p->lock.
 struct spinlock wait_lock;
 
+// ---- MLFQ ----
+int quantum[NQUEUE] = {5, 10, 15};  // ticks de CPU por nivel
+long qseq_tail = 0;   // para entrar al FINAL de una cola (crece)
+long qseq_head = 0;   // para entrar al FRENTE de una cola (decrece)
+
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
 // guard page.
@@ -102,6 +107,23 @@ allocpid()
   return pid;
 }
 
+// Pone al proceso al final de la cola 'lvl' con consumo cero.
+// El llamador debe tener p->lock.
+__attribute__((unused)) static void
+mlfq_enqueue_tail(struct proc *p, int lvl)
+{
+  p->level = lvl;
+  p->qseq = ++qseq_tail;
+}
+
+// Pone al proceso al frente de su cola (para el desalojado).
+// El llamador debe tener p->lock.
+__attribute__((unused)) static void
+mlfq_enqueue_head(struct proc *p)
+{
+  p->qseq = --qseq_head;
+}
+
 // Look in the process table for an UNUSED proc.
 // If found, initialize state required to run in the kernel,
 // and return with p->lock held.
@@ -124,6 +146,13 @@ allocproc(void)
 found:
   p->pid = allocpid();
   p->state = USED;
+  p->level = 0;
+  p->used = 0;
+  p->t_creacion = 0;
+  p->t_terminacion = 0;
+#ifdef SCHED_MLFQ
+  mlfq_enqueue_tail(p, 0);
+#endif
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {

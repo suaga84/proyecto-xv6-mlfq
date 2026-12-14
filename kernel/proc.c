@@ -476,6 +476,22 @@ kwait(uint64 addr)
   }
 }
 
+__attribute__((unused)) static void
+trace_offcpu(struct proc *p)
+{
+  const char *why = "TIMER";
+  if (p->state == SLEEPING)
+    why = "BLOCK";
+  else if (p->state == ZOMBIE)
+    why = "EXIT";
+  else if (p->why)
+    why = p->why;
+  TRACE_EV(p, "OFFCPU", QN(p->level), QN(p->level), p->used, why);
+  if (p->state == SLEEPING)
+    TRACE_EV(p, "BLOCK", QN(p->level), QN(p->level), p->used, "SLEEP");
+  p->why = 0;
+}
+
 // Per-CPU process scheduler.
 // Each CPU calls scheduler() after setting itself up.
 // Scheduler never returns.  It loops, doing:

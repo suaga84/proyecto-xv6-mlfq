@@ -348,6 +348,7 @@ kfork(void)
 
   acquire(&np->lock);
   np->t_creacion = ticks;
+  TRACE_EV(np, "CREATE", "NA", QN(np->level), 0, "FORK");
   np->state = RUNNABLE;
   release(&np->lock);
 
@@ -387,6 +388,7 @@ kexit(int status)
   printk("medicion: pid=%d t_creacion=%d t_terminacion=%d tiempo_sistema=%d\n",
          p->pid, p->t_creacion, p->t_terminacion,
          p->t_terminacion - p->t_creacion);
+  TRACE_EV(p, "EXIT", QN(p->level), QN(p->level), p->used, "EXIT");
 
   // Close all open files.
   for (int fd = 0; fd < NOFILE; fd++) {
@@ -780,6 +782,7 @@ wakeup(void *chan)
 #ifdef SCHED_MLFQ
         p->qseq = ++qseq_tail;
 #endif
+        TRACE_EV(p, "WAKEUP", QN(p->level), QN(p->level), p->used, "WAKEUP");
       }
     }
     release(&p->lock);
@@ -804,6 +807,7 @@ kkill(int pid)
       if (p->state == SLEEPING) {
         // Wake process from sleep().
         p->state = RUNNABLE;
+        TRACE_EV(p, "WAKEUP", QN(p->level), QN(p->level), p->used, "KILL");
 #ifdef SCHED_MLFQ
         p->qseq = ++qseq_tail;
 #endif

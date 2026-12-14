@@ -626,8 +626,10 @@ scheduler(void)
       if (p->state == RUNNABLE) {
         p->state = RUNNING;
         c->proc = p;
+        TRACE_EV(p, "DISPATCH", QN(p->level), QN(p->level), p->used, "SCHED");
         swtch(&c->context, &p->context);
         mycpu()->intena = 0;
+        trace_offcpu(p);
         c->proc = 0;
         found = 1;
       }
@@ -639,8 +641,10 @@ scheduler(void)
       if (p->state == RUNNABLE) {
         p->state = RUNNING;
         c->proc = p;
+        TRACE_EV(p, "DISPATCH", QN(p->level), QN(p->level), p->used, "SCHED");
         swtch(&c->context, &p->context);
         mycpu()->intena = 0;
+        trace_offcpu(p);
         c->proc = 0;
         found = 1;
       }

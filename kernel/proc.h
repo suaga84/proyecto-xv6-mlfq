@@ -94,6 +94,7 @@ struct proc {
   long qseq;           // orden dentro de la cola (menor = antes)
   uint t_creacion;     // tick en que quedo creado
   uint t_terminacion;  // tick al entrar a exit
+  const char *why;     //motivo con el que sale de CPU (para trazas)
 
   // wait_lock must be held when using this:
   struct proc *parent; // Parent process

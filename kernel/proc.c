@@ -32,6 +32,24 @@ int quantum[NQUEUE] = {5, 10, 15};  // ticks de CPU por nivel
 long qseq_tail = 0;   // para entrar al FINAL de una cola (crece)
 long qseq_head = 0;   // para entrar al FRENTE de una cola (decrece)
 
+#ifdef SCHED_MLFQ
+#define POLICY "MLFQ"
+__attribute__((unused)) static const char *qnames[NQUEUE] = {"Q0", "Q1", "Q2"};
+#define QN(l) (qnames[l])
+#else
+#define POLICY "RR"
+#define QN(l) "NA"
+#endif
+
+#if TRACE
+#define TRACE_EV(p, ev, from, to, usedv, reason)                         \
+  printk("tick=%d policy=%s pid=%d event=%s from=%s to=%s used=%d reason=%s\n", \
+         (int)ticks, POLICY, (p)->pid, ev, from, to, usedv, reason)
+#else
+#define TRACE_EV(p, ev, from, to, usedv, reason) \
+  do { (void)(p); (void)(from); (void)(to); (void)(usedv); (void)(reason); } while (0)
+#endif
+
 // Allocate a page for each process's kernel stack.
 // Map it high in memory, followed by an invalid
 // guard page.
@@ -151,6 +169,7 @@ found:
   p->used = 0;
   p->t_creacion = 0;
   p->t_terminacion = 0;
+  p->why = 0;
 #ifdef SCHED_MLFQ
   mlfq_enqueue_tail(p, 0);
 #endif

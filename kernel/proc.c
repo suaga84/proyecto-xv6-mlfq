@@ -328,6 +328,7 @@ kfork(void)
   release(&wait_lock);
 
   acquire(&np->lock);
+  np->t_creacion = ticks;
   np->state = RUNNABLE;
   release(&np->lock);
 
@@ -357,8 +358,16 @@ kexit(int status)
 {
   struct proc *p = myproc();
 
+  
   if (p == initproc)
     panic("init exiting");
+
+  acquire(&p->lock);
+  p->t_terminacion = ticks;
+  release(&p->lock);
+  printk("medicion: pid=%d t_creacion=%d t_terminacion=%d tiempo_sistema=%d\n",
+         p->pid, p->t_creacion, p->t_terminacion,
+         p->t_terminacion - p->t_creacion);
 
   // Close all open files.
   for (int fd = 0; fd < NOFILE; fd++) {
